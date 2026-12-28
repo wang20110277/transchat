@@ -1,0 +1,9 @@
+{
+  "name": "TransChat",
+  "description": "Next-generation IM with AI Agents, Digital Humans, and Knowledge Bases.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": []
+}
