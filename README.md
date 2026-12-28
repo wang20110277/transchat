@@ -100,15 +100,15 @@ npm run clean   # 删除各 workspace 的 dist/ 与根 node_modules
 
 ## 环境变量
 
-复制 `apps/web/.env.example` 中的变量，在同目录创建 `.env` 进行配置：
+`apps/web/.env.example` 保留了原型环境的变量说明，但真实 AI 尚未接入，本地开发无需配置密钥：
 
 | 变量 | 说明 |
 | --- | --- |
-| `GEMINI_API_KEY` | Gemini AI API 调用所需的密钥（运行时由 AI Studio 从用户密钥注入） |
+| `GEMINI_API_KEY` | 旧原型环境变量；M2-1 移除构建期注入，不作为新功能的配置方式 |
 | `APP_URL` | 应用托管地址，用于自引用链接、OAuth 回调与 API 端点 |
 
-- `GEMINI_API_KEY` 通过 `apps/web/vite.config.ts` 的 `define` 注入为 `process.env.GEMINI_API_KEY`，供后续 AI 调用使用；`.env` 放在 `apps/web/` 下（vite 以其目录为 cwd 加载）
-- `.env` 文件已被 `.gitignore` 忽略，请勿提交真实密钥
+- 当前 `apps/web/vite.config.ts` 仍有 `GEMINI_API_KEY` 的 `define` 注入，但真实模型尚未接入；**M2-1 必须先移除该通道**。构建期注入不能保护密钥，请勿在 Web 部署环境中放入开发者密钥
+- 本地模型演示采用用户显式提供的 BYOK，默认仅存内存或 `sessionStorage`；公网部署改走服务端代理。`.env` 放在 `apps/web/` 下且已被 `.gitignore` 忽略，但忽略不等于不会进入构建产物，请勿提交真实密钥
 
 ## 项目结构
 
@@ -168,11 +168,13 @@ transchat/
 
 完整的迭代计划（范围、验收标准、依赖、风险与待决策事项）见 [docs/ROADMAP.md](docs/ROADMAP.md)。下面是里程碑总览，状态与该文档保持同步：
 
-- [ ] **M0 工程基线** — 开启 TS strict、引入 ESLint / Prettier 与 CI、字体与头像资源本地化
-- [ ] **M1 数据层与路由** — ~~抽离 `MOCK_*` 数据到统一状态管理~~（已随 monorepo 重组完成：`@transchat/types` + `@transchat/data`）；待做：zustand 状态切片、前端路由（刷新保持状态与深链接）、Vitest 测试基线
-- [ ] **M2 真实 AI 对话** — 接入真实 Gemini API，让 AI 助手可实际对话（流式输出、会话持久化、密钥安全策略）；`AIProvider` / `MockProvider` 已随重组落地，`GeminiProvider` 待接入
-- [ ] **M3 Trans 智能体** — 目标驱动执行、Sentinel 审批流、身份与记忆、后台运行（方案见 [docs/trans-agent-proposal.md](docs/trans-agent-proposal.md)）；~~拆分 IntelligenceHub 单文件~~（已随重组完成：`apps/web/src/features/hub/`）
-- [ ] **M4 后端与真人消息** — 搭建后端服务（Node / Express + WebSocket 实时消息）、AI 服务端代理
-- [ ] **M5 知识库与数字人** — 知识库上传与 RAG 检索、数字人语音交互
-- [ ] **M6 上线准备** — 安全与合规、可观测性与 E2E、性能与部署
-- [ ] **M7 虚拟世界** — 基于地理区域的虚拟社交空间（地图选点 → 同区域 3D 空间 → 打招呼 / 加好友）；~~地图 + three.js 3D 空间原型~~（已随 `470fa79` 完成：`WorldPage` / `WorldMap` / `WorldScene`）；待做：地图与空间真实化、位置上报与在场状态、同区域社交打通
+**当前迭代：M0-1。** 顺序为 `M0-1 → M0-2 → M1-2 → M1-3 → M2-1`，状态更新于 2026-12-28。
+
+- [ ] **M0 工程基线（Now）** — 开启 TS strict，引入 ESLint / Prettier、CI 与资源本地化；尚未开始
+- [ ] **M1 数据层与路由（Now，1/3）** — `@transchat/types` + `@transchat/data` 已完成；待做 Zustand、带版本的持久化、Vitest 与可深链接的前端路由
+- [ ] **M2 真实 AI 对话（Next）** — `AIProvider` / `MockProvider` 已有但页面未接线；先移除构建期密钥注入，再实现 GeminiProvider、流式多轮对话与历史持久化。BYOK 仅限本地演示
+- [ ] **M3 Trans 智能体交互原型（Next，1/6）** — `features/hub/` 已拆分；待做模拟目标执行、Sentinel 审批、身份与记忆、恢复与聊天打通。此阶段不执行真实工具，也不宣称浏览器关闭后任务仍在运行
+- [ ] **M4 后端与真人消息（Later）** — 真实账号、WebSocket 消息、repository 切换、AI 服务端代理，以及受服务端审批和审计约束的真实智能体执行
+- [ ] **M5 知识库与数字人（Later）** — 知识库上传与带来源的 RAG、数字人可打断语音交互
+- [ ] **M6 上线准备（Later）** — 安全与合规、可观测性与 E2E、性能、备份与回滚
+- [ ] **M7 虚拟世界接真（Later，1/4）** — 地图 + three.js 前端原型已完成；待做真实地图、授权后的位置与在场状态、真实关系链和消息

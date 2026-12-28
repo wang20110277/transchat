@@ -1,12 +1,14 @@
 # TransChat 个人 AI 智能体（Trans）功能方案
 
-> 目标：在 TransChat 现有的「智能中心 → 智能体」基础上，升级为「个人 AI 智能体 Trans」（产品形态参考 Meta Muse）——用户**交办目标**，智能体**自动拆解任务、逐步执行、遇到敏感操作先审批、后台持续完成**，而不是一问一答的聊天机器人。
+> 目标：在 TransChat 现有的「智能中心 → 智能体」基础上，验证「个人 AI 智能体 Trans」——用户**交办目标**，智能体**模拟拆解任务、逐步执行、遇到敏感操作先审批、跨页面恢复进度**，而不是一问一答的聊天机器人。
+>
+> 更新于 2026-12-28：本文描述 M3 的**纯前端交互原型**，不会调用真实工具，也不代表浏览器关闭后仍有任务运行。真实规划、工具执行、服务端后台任务和权限校验见 [ROADMAP](ROADMAP.md) M4-5。
 
 ---
 
 ## 一、现状盘点
 
-`src/pages/IntelligenceHub.tsx` 已有能力：
+`apps/web/src/features/hub/` 已有能力（原 `IntelligenceHub.tsx` 已拆分）：
 
 - 主 Tab：AI 助手 / 智能体 / 数字人。
 - `AgentView`：左侧「存量任务列表」（`MOCK_AGENTS`）+ 右侧详情（工作流卡、`TaskDetailStep` 任务步骤、实时系统日志、关联资产、算力消耗）。
@@ -23,7 +25,7 @@ Trans 的核心差异点（动作导向 + 后台运行 + 权限审批 + 记忆�
 | --- | --- |
 | 交办而非问答 | 智能体详情页顶部的「目标输入框」，一句话下达任务 |
 | 自动拆解任务 | 智能体生成 `AgentStep[]` 计划，逐步点亮 |
-| 后台运行（云端 VM） | 前端用定时器模拟异步执行，切换页面不中断 |
+| 后台运行（云端 VM） | M3 仅用全局 store + 定时器模拟，切页不中断、刷新可恢复；真实后台执行属于 M4-5 |
 | Sentinel 哨兵审批 | 「待审批」卡片 + 敏感操作弹窗（批准/拒绝） |
 | Soul 行为设定 | 智能体「身份」页：行为规则 + 边界 |
 | 长期记忆 Memory | 智能体跨任务的记忆列表（用户可遗忘） |
@@ -97,11 +99,11 @@ interface ApprovalRequest {
 3. **逐步执行**：前端用 `setInterval/setTimeout` 推进步骤状态 `pending → active → done`，同步刷新「实时系统日志」文案（复用现有 Terminal 日志卡）。
 4. **审批**：执行到 `requiresApproval` 的步骤（如「完成酒店预订」）时暂停，弹出 Sentinel 审批卡（`riskLevel` 决定样式），并进入「待审批」列表。用户「批准」→ 继续执行；「拒绝」→ 该步 `blocked`，智能体调整计划或结束。
 5. **完成**：所有步骤 `done` → 目标 `done`，产出「交付物」卡片（行程单/表格/报告，纯 mock）。
-6. **后台运行**：切换 Tab / 页面不销毁定时器（目标状态提升到 `IntelligenceHub` 顶层，或存入 `useRef`/模块级 store）；后续可接 `localStorage` 做跨刷新持久化。
+6. **后台运行（模拟）**：目标状态提升到 `@transchat/store`，切换 Tab / 页面不重复创建定时器；`localStorage` 只持久化带版本的目标与审批状态，刷新后按时间戳恢复模拟进度并清理旧定时器。界面必须说明浏览器关闭时没有真实任务运行。
 
 ---
 
-## 五、UI 改造点（全部落在 `IntelligenceHub.tsx` 内）
+## 五、UI 改造点（落在 `apps/web/src/features/hub/` 及共享领域包）
 
 1. **目标输入框**：在 `AgentView` 详情顶部（唤醒按钮下方）加一条 `TransGoalInput`，样式对齐现有输入框（圆角 + 主色 focus ring），回车提交。
 2. **工作流卡动态化**：把现有写死的 `TaskDetailStep` 四连，改为遍历 `selectedGoal.plan`；`TaskDetailStep` 已有 `done/active/pending` 三种态，直接复用。
@@ -130,13 +132,13 @@ interface ApprovalRequest {
   `ApprovalRequest` + 审批卡弹窗 + 待审批列表 + 批准/拒绝分支逻辑。
 - **Phase 3 — 身份与记忆**
   Soul/记忆/连接器 UI + 「遗忘」交互。
-- **Phase 4 — 后台运行 + 持久化**
-  目标状态提升 + `localStorage` 跨刷新保持，模拟「关掉 App 继续跑」。
+- **Phase 4 — 恢复 + 模拟后台**
+  目标状态提升 + 带版本的 `localStorage` 持久化；跨刷新恢复模拟进度，不宣称真实后台执行。
 
 ---
 
 ## 八、约束与说明
 
-- 纯前端 mock，**不接真实后端/API**，执行用前端定时器模拟；如需真 AI，可预留 `process.env.GEMINI_API_KEY`（`vite.config.ts` 已注入）作为后续接线口，但本方案不依赖。
-- 全部改动收敛在 `IntelligenceHub.tsx` 内，保持单文件 + 内部小组件（`TransGoalInput`、`ApprovalCard`、`ArtifactCard`）的现有约定。
+- 纯前端 mock，**不接真实后端/API**，执行用前端定时器模拟；本方案不依赖模型密钥。真实模型接入走 M2 的 `AIProvider`，不得使用 `vite define` 注入密钥；真实工具与审批属于 M4-5。
+- UI 改动落在 `apps/web/src/features/hub/`（`TransGoalInput`、`ApprovalCard`、`ArtifactCard` 等独立组件），实体类型放 `@transchat/types`、Mock 放 `@transchat/data`、跨页面状态放 `@transchat/store`，不再受单文件约束。
 - 复用现有设计令牌与 `ai-gradient-*`、`gradient-editorial` 渐变，保持 editorial 中文美学。
